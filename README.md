@@ -181,3 +181,5 @@ To erase all local workbench data, stop the containers first, then remove `data/
 ## Technology
 
 Python 3.12, FastAPI, Starlette sessions, SQLAlchemy, SQLite, Jinja2, and WeasyPrint. The browser UI uses HTML, CSS, and JavaScript.
+#   c e h p o i n t - w o r k b e n c h  
+ 
