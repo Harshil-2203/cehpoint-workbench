@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% block body %}
+<p class="kicker">Workspace</p>
+<h1>Engagements</h1>
+{% if import_result %}<div class="notice">{{ import_result }}</div>{% endif %}
+{% if engagements %}
+<table>
+  <tr><th>Client</th><th>Opened</th><th class="num">Findings</th><th></th></tr>
+  {% for e in engagements %}
+  <tr>
+    <td><a href="/engagements/{{ e.id }}">{{ e.client }}</a></td>
+    <td>{{ e.created_at.strftime("%d %b %Y") if e.created_at else "-" }}</td>
+    <td class="num">{{ e.findings|length }}</td>
+    <td class="num"><a href="/engagements/{{ e.id }}">Open</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<div class="empty">No engagements yet.</div>
+{% endif %}
+
+<details class="panel">
+  <summary>Import an engagement (.zip)</summary>
+  <div class="body">
+    <p class="meta">Restore an engagement export, including findings, evidence and retests.</p>
+    <form method="post" action="/import" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+      <input type="file" name="file" accept=".zip" required>
+      <div class="actions"><button>Import engagement</button></div>
+    </form>
+  </div>
+</details>
+
+<details class="panel" {% if not engagements %}open{% endif %}>
+  <summary>New engagement</summary>
+  <div class="body">
+    <form method="post" action="/engagements">
+      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+      <label for="client">Client</label>
+      <input id="client" name="client" required>
+      <div class="grid2">
+        <div><label for="scope">Scope</label><textarea id="scope" name="scope"></textarea></div>
+        <div><label for="rules">Rules of engagement</label><textarea id="rules" name="rules"></textarea></div>
+      </div>
+      <div class="actions"><button>Create engagement</button></div>
+    </form>
+  </div>
+</details>
+{% endblock %}

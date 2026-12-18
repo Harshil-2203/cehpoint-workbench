@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Pentest Workbench{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css?v=4"></head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="/">Pentest Workbench</a>
+  {% if request.session.get('username') %}
+  <form method="post" action="/logout" class="who">
+    <span>{{ request.session.get('username') }}</span>
+    <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+    <button class="link">Log out</button>
+  </form>
+  {% endif %}
+</div></header>
+<main>{% block body %}{% endblock %}</main>
+{% block scripts %}{% endblock %}
+</body></html>

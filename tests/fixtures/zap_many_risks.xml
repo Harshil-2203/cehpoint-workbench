@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<OWASPZAPReport version="2.15.0" generated="Sat, 12 Dec 2026">
+  <site name="localhost" host="localhost" port="3000" ssl="false">
+    <alerts>
+      <alertitem><name>Low Finding</name><riskdesc>Low (Medium)</riskdesc><desc>d</desc>
+        <instances><instance><uri>http://localhost:3000/a</uri><method>GET</method></instance></instances></alertitem>
+      <alertitem><name>Critical-ish Finding</name><riskdesc>High (High)</riskdesc><desc>d</desc>
+        <instances><instance><uri>http://localhost:3000/b</uri><method>GET</method></instance></instances></alertitem>
+      <alertitem><name>Info Finding</name><riskdesc>Informational (Low)</riskdesc><desc>d</desc>
+        <instances><instance><uri>http://localhost:3000/c</uri><method>GET</method></instance></instances></alertitem>
+      <alertitem><name>Medium Finding</name><riskdesc>Medium (Medium)</riskdesc><desc>d</desc>
+        <instances><instance><uri>http://localhost:3000/d</uri><method>GET</method></instance></instances></alertitem>
+    </alerts>
+  </site>
+</OWASPZAPReport>

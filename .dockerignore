@@ -1,0 +1,8 @@
+.venv
+.env
+.git
+dist
+__pycache__
+*.pyc
+data
+uploads/*

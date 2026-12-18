@@ -1,0 +1,96 @@
+{% set em = edit_metrics or {} %}
+<form method="post" enctype="multipart/form-data"
+          action="{{ '/findings/' ~ edit_finding.id ~ '/edit' if edit_finding else '/engagements/' ~ e.id ~ '/findings' }}"
+          data-cvss-form id="finding-form">
+      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+      {% if edit_finding %}
+      <div class="notice">Editing &ldquo;{{ edit_finding.title }}&rdquo;. Existing evidence and retest history are kept.</div>
+      {% elif draft %}
+      <input type="hidden" name="from_draft" value="{{ draft.id }}">
+      <div class="notice">Pre-filled from a {{ draft.source|upper }} import. Fill in the OWASP category, impact and CVSS, then save.</div>
+      {% if draft.raw_request or draft.raw_response or draft.evidence %}
+      <p class="meta">Imported request, response, and scanner evidence will be attached to the finding as text evidence.</p>
+      {% endif %}
+      {% endif %}
+      <label for="title">Title</label>
+      <input id="title" name="title" value="{{ edit_finding.title if edit_finding else (draft.title if draft else '') }}" required>
+      <label for="cat">OWASP Top 10 category</label>
+      <select id="cat" name="owasp_category">{% for c in categories %}
+        <option {{ "selected" if edit_finding and edit_finding.owasp_category == c }}>{{ c }}</option>
+      {% endfor %}</select>
+      <label for="url">Affected URL</label>
+      <input id="url" name="affected_url" value="{{ edit_finding.affected_url if edit_finding else (draft.url if draft else '') }}">
+      <label for="summary">Summary</label>
+      <textarea id="summary" name="summary" placeholder="One or two sentences: what is the flaw and where?">{{ edit_finding.summary if edit_finding else (draft.description if draft else "") }}</textarea>
+      <label for="steps">Steps to reproduce</label>
+      <textarea id="steps" name="steps" placeholder="1. Open ...&#10;2. Send ...&#10;3. Observe ...">{{ edit_finding.steps if edit_finding else "" }}</textarea>
+      <label for="impact">Impact</label>
+      <textarea id="impact" name="impact" placeholder="What can an attacker do with this?">{{ edit_finding.impact if edit_finding else "" }}</textarea>
+      <label for="fix">Remediation</label>
+      <textarea id="fix" name="remediation">{{ edit_finding.remediation if edit_finding else (draft.solution if draft else "") }}</textarea>
+
+      <label for="evidence_files">Evidence (optional, up to 5 MB each: .png, .jpg or .txt)</label>
+      <input id="evidence_files" type="file" name="evidence_files" accept=".png,.jpg,.jpeg,.txt" multiple>
+      <div id="evidence-caption-fields" aria-live="polite"></div>
+      {% if edit_finding %}
+      <p class="meta">Selected files will be added to the finding when you save changes. Existing evidence is kept.</p>
+      {% elif draft %}
+      <p class="meta">Drafts do not store uploaded files. Select evidence here when you promote the draft, then choose Save finding.</p>
+      {% endif %}
+
+      <h3 style="margin-top:1.5rem">CVSS 3.1</h3>
+      <p class="meta">Severity is calculated from these metrics, not chosen directly.</p>
+      <div class="grid2">
+        <div><label for="cvss_av">Attack Vector</label>
+          <select id="cvss_av" name="cvss_av">
+            <option value="N" {{ "selected" if em.get("AV","N")=="N" }}>Network</option>
+            <option value="A" {{ "selected" if em.get("AV")=="A" }}>Adjacent</option>
+            <option value="L" {{ "selected" if em.get("AV")=="L" }}>Local</option>
+            <option value="P" {{ "selected" if em.get("AV")=="P" }}>Physical</option></select></div>
+        <div><label for="cvss_ac">Attack Complexity</label>
+          <select id="cvss_ac" name="cvss_ac">
+            <option value="L" {{ "selected" if em.get("AC","L")=="L" }}>Low</option>
+            <option value="H" {{ "selected" if em.get("AC")=="H" }}>High</option></select></div>
+        <div><label for="cvss_pr">Privileges Required</label>
+          <select id="cvss_pr" name="cvss_pr">
+            <option value="N" {{ "selected" if em.get("PR","N")=="N" }}>None</option>
+            <option value="L" {{ "selected" if em.get("PR")=="L" }}>Low</option>
+            <option value="H" {{ "selected" if em.get("PR")=="H" }}>High</option></select></div>
+        <div><label for="cvss_ui">User Interaction</label>
+          <select id="cvss_ui" name="cvss_ui">
+            <option value="N" {{ "selected" if em.get("UI","N")=="N" }}>None</option>
+            <option value="R" {{ "selected" if em.get("UI")=="R" }}>Required</option></select></div>
+        <div><label for="cvss_s">Scope</label>
+          <select id="cvss_s" name="cvss_s">
+            <option value="U" {{ "selected" if em.get("S","U")=="U" }}>Unchanged</option>
+            <option value="C" {{ "selected" if em.get("S")=="C" }}>Changed</option></select></div>
+        <div><label for="cvss_c">Confidentiality</label>
+          <select id="cvss_c" name="cvss_c">
+            <option value="N" {{ "selected" if em.get("C","N")=="N" }}>None</option>
+            <option value="L" {{ "selected" if em.get("C")=="L" }}>Low</option>
+            <option value="H" {{ "selected" if em.get("C")=="H" }}>High</option></select></div>
+        <div><label for="cvss_i">Integrity</label>
+          <select id="cvss_i" name="cvss_i">
+            <option value="N" {{ "selected" if em.get("I","N")=="N" }}>None</option>
+            <option value="L" {{ "selected" if em.get("I")=="L" }}>Low</option>
+            <option value="H" {{ "selected" if em.get("I")=="H" }}>High</option></select></div>
+        <div><label for="cvss_a">Availability</label>
+          <select id="cvss_a" name="cvss_a">
+            <option value="N" {{ "selected" if em.get("A","N")=="N" }}>None</option>
+            <option value="L" {{ "selected" if em.get("A")=="L" }}>Low</option>
+            <option value="H" {{ "selected" if em.get("A")=="H" }}>High</option></select></div>
+      </div>
+      <p class="meta">Preview (the server recalculates this on save)</p>
+      <p><span class="cvss-preview" data-cvss-out>-</span></p>
+      <p class="hash" data-cvss-vector></p>
+
+      <div class="actions">
+        <button>{{ "Save changes" if edit_finding else "Save finding" }}</button>
+        {% if edit_finding %}
+        <a class="btn ghost" href="/engagements/{{ e.id }}#findings">Cancel</a>
+        {% else %}
+        <button class="btn ghost" type="submit"
+                formaction="/engagements/{{ e.id }}/drafts/manual" formnovalidate>Save as draft</button>
+        {% endif %}
+      </div>
+    </form>

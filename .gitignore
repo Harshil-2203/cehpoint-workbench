@@ -1,0 +1,7 @@
+workbench.db
+.env
+dist/
+uploads/*
+!uploads/.gitkeep
+__pycache__/
+.venv/

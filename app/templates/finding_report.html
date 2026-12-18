@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>#{{ f.id }} {{ f.title }}</title>
+<style>
+@page{size:A4;margin:16mm 16mm}
+*{box-sizing:border-box}
+body{font:10.5pt/1.55 Helvetica,Arial,sans-serif;color:#1d2330;max-width:860px;margin:0 auto;padding:1.2rem}
+.top{display:flex;justify-content:space-between;color:#6c7480;font-size:9pt;border-bottom:1px solid #dfe3e8;padding-bottom:.5rem}
+.top-meta{display:inline-flex;align-items:center;gap:.65rem}
+.word-download{display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;color:#fff;background:#2457a7;border:1px solid #2457a7;border-radius:4px;text-decoration:none}
+.word-download:hover{background:#173f80}
+@media print{.word-download{display:none}}
+h1{font-size:19pt;line-height:1.25;margin:1rem 0 .3rem}
+.by{color:#6c7480;margin:0 0 1rem}
+.pills{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}
+.pill{font-size:8.5pt;font-weight:bold;text-transform:uppercase;letter-spacing:.04em;padding:.15rem .6rem;border-radius:3px;color:#fff;background:#6c7480}
+.pill.critical{background:#8a1c1c}.pill.high{background:#d4552f}.pill.medium{background:#c58a12}
+.pill.low{background:#3d7a58}.pill.info{background:#4a5d73}
+table.meta{width:100%;border-collapse:collapse;border:1px solid #dfe3e8;margin-bottom:1.2rem}
+table.meta th{width:26%;text-align:left;background:#f5f7f9;font-size:9pt;color:#4a525e;padding:.4rem .7rem;border-bottom:1px solid #dfe3e8;font-weight:bold}
+table.meta td{padding:.4rem .7rem;border-bottom:1px solid #dfe3e8;word-break:break-all}
+h2{font-size:12.5pt;margin:1.4rem 0 .4rem;padding-bottom:.25rem;border-bottom:1px solid #dfe3e8}
+.text{white-space:pre-wrap;margin:0}
+.muted{color:#6c7480}
+.attach{margin:.7rem 0;page-break-inside:avoid}
+.attach .name{font-weight:bold;font-size:9.5pt}
+.attach img{max-width:100%;border:1px solid #dfe3e8;margin-top:.3rem;display:block}
+.hash{font:7.5pt "Courier New",monospace;color:#6c7480;word-break:break-all}
+.timeline{list-style:none;margin:0;padding:0 0 0 .9rem;border-left:2px solid #dfe3e8}
+.timeline li{padding:.35rem 0;page-break-inside:avoid}
+.timeline .when{font-size:8.5pt;color:#6c7480}
+</style></head><body>
+<div class="top"><span>Report #{{ f.id }}</span><span class="top-meta"><span>{{ e.client }}</span><a class="word-download" href="/findings/{{ f.id }}/report.docx" title="Download Word report" aria-label="Download Word report"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4"/></svg></a></span></div>
+<h1>{{ f.title }}</h1>
+<p class="by">Submitted by <strong>{{ f.reported_by or "unknown" }}</strong> to <strong>{{ e.client }}</strong>
+  {% if f.created_at %}on {{ f.created_at.strftime("%d %B %Y") }}{% endif %}</p>
+<div class="pills"><span class="pill {{ f.severity|lower }}">{{ f.severity }}</span></div>
+
+<table class="meta">
+  <tr><th>Weakness</th><td>{{ f.owasp_category }}</td></tr>
+  <tr><th>Asset</th><td>{{ f.affected_url or "Not specified" }}</td></tr>
+  <tr><th>Severity</th><td>{{ f.severity }}{% if f.cvss_score is not none %} (CVSS {{ "%.1f"|format(f.cvss_score) }}){% endif %}</td></tr>
+  {% if f.cvss_vector %}<tr><th>CVSS vector</th><td>{{ f.cvss_vector }}</td></tr>{% endif %}
+</table>
+
+<h2>Summary</h2>
+<p class="text">{{ f.summary or "No summary provided." }}</p>
+
+<h2>Steps to reproduce</h2>
+<p class="text">{{ f.steps or "No steps provided." }}</p>
+
+<h2>Impact</h2>
+<p class="text">{{ f.impact or "No impact statement provided." }}</p>
+
+<h2>Supporting material</h2>
+{% for ev in f.evidence %}
+<div class="attach"><div class="name">[F{{ loop.index }}] {{ ev.original_name }}{% if ev.caption %} - {{ ev.caption }}{% endif %}</div>
+  {% if not ev.stored_name.endswith('.txt') %}<img src="{{ src(ev) }}" alt="{{ ev.caption or ev.original_name }}">{% endif %}
+  <div class="hash">SHA-256 {{ ev.sha256 }}</div></div>
+{% else %}<p class="muted">No attachments.</p>{% endfor %}
+
+<h2>Recommended fix</h2>
+<p class="text">{{ f.remediation or "No remediation provided." }}</p>
+
+<h2>Timeline</h2>
+<ul class="timeline">
+  <li><div class="when">{{ f.created_at.strftime("%d %b %Y %H:%M") if f.created_at else "" }}</div>
+    {{ f.reported_by or "Tester" }} submitted this report.</li>
+  {% for r in f.retests %}
+  <li><div class="when">{{ r.tested_at.strftime("%d %b %Y %H:%M") }}</div>
+    {{ r.tested_by or "Tester" }} retested: <strong>{{ r.result }}</strong>{% if r.notes %}. {{ r.notes }}{% endif %}</li>
+  {% endfor %}
+</ul>
+</body></html>

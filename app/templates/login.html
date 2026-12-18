@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Sign in - Pentest Workbench{% endblock %}
+{% block body %}
+<div class="login">
+  <p class="kicker">Pentest Workbench</p>
+  <h1>Sign in</h1>
+  {% if error %}<div class="notice">{{ error }}</div>{% endif %}
+  <form method="post" action="/login">
+    <label for="u">Username</label>
+    <input id="u" name="username" autocomplete="username" autofocus required>
+    <label for="p">Password</label>
+    <input id="p" name="password" type="password" autocomplete="current-password" required>
+    <div class="actions"><button>Sign in</button></div>
+  </form>
+  <p class="meta">First run? The admin password is printed in the startup log.</p>
+</div>
+{% endblock %}

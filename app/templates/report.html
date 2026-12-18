@@ -1,0 +1,171 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Penetration test report - {{ e.client }}</title>
+<style>
+@page{size:A4;margin:16mm 16mm;
+  @bottom-right{content:"Page " counter(page) " of " counter(pages);
+    font:8pt Helvetica,Arial,sans-serif;color:#6c7480}
+}
+*{box-sizing:border-box}
+/* Only shown in the browser (screen), never in the printed/exported PDF,
+   since WeasyPrint renders with the 'print' media type. */
+@media screen{
+  .back-link{display:block;margin-bottom:.8rem;font:9pt Helvetica,Arial,sans-serif}
+}
+@media print{.back-link{display:none}}
+body{font:10.5pt/1.55 Helvetica,Arial,sans-serif;color:#1d2330;max-width:860px;margin:0 auto;padding:1.2rem}
+.top{display:flex;justify-content:space-between;color:#6c7480;font-size:9pt;border-bottom:1px solid #dfe3e8;padding-bottom:.5rem}
+.top-meta{display:inline-flex;align-items:center;gap:.65rem}
+.word-download{display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;color:#fff;background:#2457a7;border:1px solid #2457a7;border-radius:4px;text-decoration:none}
+.word-download:hover{background:#173f80}
+@media print{.word-download{display:none}}
+h1{font-size:19pt;line-height:1.25;margin:1rem 0 .3rem}
+.by{color:#6c7480;margin:0 0 1rem}
+h2{font-size:12.5pt;margin:1.4rem 0 .4rem;padding-bottom:.25rem;border-bottom:1px solid #dfe3e8}
+h2.with-break{page-break-before:always}
+.text{white-space:pre-wrap;word-break:break-word;margin:0}
+.muted{color:#6c7480}
+
+table.meta{width:100%;border-collapse:collapse;border:1px solid #dfe3e8;margin-bottom:1.2rem}
+table.meta th{width:26%;text-align:left;background:#f5f7f9;font-size:9pt;color:#4a525e;padding:.4rem .7rem;border-bottom:1px solid #dfe3e8;font-weight:bold}
+table.meta td{padding:.4rem .7rem;border-bottom:1px solid #dfe3e8;word-break:break-all}
+
+.pill{font-size:8.5pt;font-weight:bold;text-transform:uppercase;letter-spacing:.04em;
+  padding:.15rem .6rem;border-radius:3px;color:#fff;background:#6c7480;margin:0 .35rem .3rem 0;
+  display:inline-block}
+.pill.critical{background:#8a1c1c}.pill.high{background:#d4552f}.pill.medium{background:#c58a12}
+.pill.low{background:#3d7a58}.pill.info{background:#4a5d73}
+
+/* severity chart: a table, not flexbox - WeasyPrint's flexbox does not size
+   a flex:1 "fill remaining space" bar reliably, so this uses plain table
+   cells instead, which render correctly. */
+table.chart{width:100%;border-collapse:collapse;margin:.5rem 0 0}
+table.chart td{padding:.22rem 0;border:0;vertical-align:middle;font-size:9pt}
+table.chart td.chip{width:70px;font-weight:bold;text-transform:uppercase;letter-spacing:.03em}
+table.chart td.track{background:#eef0f3}
+table.chart .fill{display:block;height:12px}
+table.chart td.n{width:20px;padding-left:.5rem;text-align:right;font-weight:bold}
+td.chip.critical,.fill.critical{color:#8a1c1c}.fill.critical{background:#8a1c1c}
+td.chip.high,.fill.high{color:#d4552f}.fill.high{background:#d4552f}
+td.chip.medium,.fill.medium{color:#c58a12}.fill.medium{background:#c58a12}
+td.chip.low,.fill.low{color:#3d7a58}.fill.low{background:#3d7a58}
+td.chip.info,.fill.info{color:#4a5d73}.fill.info{background:#4a5d73}
+
+table.toc{width:100%;border-collapse:collapse;margin:0 0 1rem}
+table.toc td{padding:.3rem 0;border-bottom:1px dotted #dfe3e8;font-size:9.5pt;vertical-align:middle}
+table.toc td.cat{color:#6c7480;font-size:8.5pt;text-align:right;white-space:nowrap;padding-left:1rem}
+
+.finding{margin:0 0 1.5rem;border:1px solid #dfe3e8}
+.finding + .finding{
+  page-break-before: always;
+  break-before: page;
+}
+.finding .fhead{page-break-after:avoid}
+.finding .fhead{padding:.8rem 1rem;border-bottom:1px solid #dfe3e8}
+.finding .fhead h3{font-size:12.5pt;margin:0 0 .4rem}
+.finding .fbody{padding:.9rem 1rem}
+.finding .fbody h4{font-size:9pt;text-transform:uppercase;letter-spacing:.05em;
+  color:#6c7480;margin:.9rem 0 .25rem;font-weight:bold}
+.finding .fbody h4:first-child{margin-top:0}
+
+.attach{margin:.6rem 0;page-break-inside:avoid}
+.attach .name{font-weight:bold;font-size:9.5pt}
+.attach img{max-width:100%;max-height:220mm;width:auto;height:auto;object-fit:contain;
+  border:1px solid #dfe3e8;margin-top:.3rem;display:block}
+.hash{font:7.5pt "Courier New",monospace;color:#6c7480;word-break:break-all}
+
+table.retest{width:100%;border-collapse:collapse}
+table.retest th{text-align:left;font-size:8.5pt;text-transform:uppercase;letter-spacing:.04em;
+  background:#f5f7f9;color:#4a525e;padding:.45rem .6rem;border-bottom:1px solid #dfe3e8}
+table.retest td{padding:.45rem .6rem;border-bottom:1px solid #dfe3e8;font-size:9.5pt}
+</style></head><body>
+
+{% set sev_order = ["Critical", "High", "Medium", "Low", "Info"] %}
+{% set sev_class = {"Critical":"critical","High":"high","Medium":"medium","Low":"low","Info":"info"} %}
+{% set counts = {} %}
+{% for s in sev_order %}{% set _ = counts.update({s: e.findings|selectattr("severity","equalto",s)|list|length}) %}{% endfor %}
+{% set max_count = ([counts.values()|max, 1]|max) %}
+
+<a class="back-link" href="/engagements/{{ e.id }}">&larr; Back to engagement</a>
+<div class="top"><span>Penetration Test Report</span><span class="top-meta"><span>{{ e.client }}</span><a class="word-download" href="/engagements/{{ e.id }}/report.docx" title="Download Word report" aria-label="Download Word report"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4"/></svg></a></span></div>
+<h1>{{ e.client }}</h1>
+<p class="by">Prepared {{ e.created_at.strftime("%d %B %Y") if e.created_at else "-" }}
+  &middot; {{ e.findings|length }} finding{{ "" if e.findings|length == 1 else "s" }}</p>
+
+<h2>Scope</h2>
+<p class="text">{{ e.scope or "Not set." }}</p>
+<h2>Rules of engagement</h2>
+<p class="text">{{ e.rules_of_engagement or "Not set." }}</p>
+
+<h2>Summary of findings</h2>
+<table class="chart">
+  {% for s in sev_order %}
+  <tr>
+    <td class="chip {{ sev_class[s] }}">{{ s }}</td>
+    <td class="track"><div class="fill {{ sev_class[s] }}"
+      style="width:{{ ((counts[s] / max_count) * 100)|round(1) if max_count else 0 }}%"></div></td>
+    <td class="n">{{ counts[s] }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+{% if e.findings %}
+<h2 class="with-break">Findings at a glance</h2>
+<table class="toc">
+  {% for f in e.findings %}
+  <tr><td>{{ loop.index }}. {{ f.title }}</td>
+      <td class="cat">{{ f.owasp_category }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<h2 class="with-break">Detailed findings</h2>
+{% for f in e.findings %}
+<div class="finding">
+  <div class="fhead">
+    <h3>{{ loop.index }}. {{ f.title }}</h3>
+    <span class="pill {{ sev_class.get(f.severity, 'info') }}">{{ f.severity }}</span>
+  </div>
+  <div class="fbody">
+    <table class="meta">
+      <tr><th>Weakness</th><td>{{ f.owasp_category }}</td></tr>
+      <tr><th>Asset</th><td>{{ f.affected_url or "Not specified" }}</td></tr>
+      <tr><th>Severity</th><td>{{ f.severity }}{% if f.cvss_score is not none %} (CVSS {{ "%.1f"|format(f.cvss_score) }}){% endif %}</td></tr>
+      {% if f.cvss_vector %}<tr><th>CVSS vector</th><td>{{ f.cvss_vector }}</td></tr>{% endif %}
+    </table>
+
+    {% if f.summary %}<h4>Summary</h4><p class="text">{{ f.summary }}</p>{% endif %}
+    {% if f.steps %}<h4>Steps to reproduce</h4><p class="text">{{ f.steps }}</p>{% endif %}
+    {% if f.impact %}<h4>Impact</h4><p class="text">{{ f.impact }}</p>{% endif %}
+
+    {% if f.evidence %}
+    <h4>Evidence</h4>
+    {% for ev in f.evidence %}
+    <div class="attach">
+      <div class="name">{{ ev.caption or ev.original_name }}</div>
+      <img src="{{ src(ev) }}" alt="{{ ev.caption or ev.original_name }}">
+      <div class="hash">SHA-256 {{ ev.sha256 }}</div>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if f.remediation %}<h4>Remediation</h4><p class="text">{{ f.remediation }}</p>{% endif %}
+  </div>
+</div>
+{% else %}
+<p class="muted">No findings recorded.</p>
+{% endfor %}
+
+<h2 class="with-break">Retest summary</h2>
+{% set tested = e.findings|selectattr("retests")|list %}
+{% if tested %}
+<table class="retest">
+  <tr><th>Finding</th><th>Date</th><th>Result</th><th>Notes</th></tr>
+  {% for f in tested %}{% for r in f.retests %}
+  <tr><td>{{ f.title }}</td><td>{{ r.tested_at.strftime("%d %b %Y") }}</td><td>{{ r.result }}</td><td>{{ r.notes }}</td></tr>
+  {% endfor %}{% endfor %}
+</table>
+{% else %}
+<p class="muted">No retests recorded yet.</p>
+{% endif %}
+
+</body></html>

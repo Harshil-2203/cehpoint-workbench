@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<OWASPZAPReport version="2.15.0" generated="Sat, 12 Dec 2026">
+  <site name="localhost" host="localhost" port="3000" ssl="false">
+    <alerts>
+      <alertitem>
+        <name>SQL Injection</name>
+        <riskdesc>High (Medium)</riskdesc>
+        <desc>In-scope finding.</desc>
+        <instances><instance><uri>http://localhost:3000/rest/user/login</uri><method>POST</method></instance></instances>
+        <solution>Fix it.</solution>
+      </alertitem>
+    </alerts>
+  </site>
+  <site name="ads.example.com" host="ads.example.com" port="443" ssl="true">
+    <alerts>
+      <alertitem>
+        <name>Missing Security Header</name>
+        <riskdesc>Low (Low)</riskdesc>
+        <desc>Picked up from an unrelated ad domain that happened to load during browsing.</desc>
+        <instances><instance><uri>https://ads.example.com/track</uri><method>GET</method></instance></instances>
+        <solution>N/A - out of scope.</solution>
+      </alertitem>
+    </alerts>
+  </site>
+</OWASPZAPReport>

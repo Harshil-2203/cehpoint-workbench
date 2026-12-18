@@ -1,0 +1,12 @@
+services:
+  workbench:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # Optional. Leave unset and a random admin password is printed on first start.
+      WORKBENCH_ADMIN_USER: ${WORKBENCH_ADMIN_USER:-admin}
+      WORKBENCH_ADMIN_PASSWORD: ${WORKBENCH_ADMIN_PASSWORD:-}
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads

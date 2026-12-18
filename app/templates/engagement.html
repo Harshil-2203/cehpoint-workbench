@@ -1,0 +1,265 @@
+{% extends "base.html" %}{% block title %}{{ e.client }} - Pentest Workbench{% endblock %}
+{% block scripts %}
+<script src="/static/cvss.js"></script>
+<script src="/static/evidence-captions.js"></script>
+<script>
+(function () {
+  var severityButtons = document.querySelectorAll(".eng-sidebar [data-filter]");
+  var kindButtons = document.querySelectorAll(".record-type-filters [data-kind-filter]");
+  var items = document.querySelectorAll(".eng-main [data-severity]");
+  var emptyMsg = document.querySelector("[data-filter-empty]");
+  var severity = "all";
+  var kind = "all";
+  function applyFilters() {
+    var visible = 0;
+    items.forEach(function (el) {
+      var severityMatch = severity === "all" || el.dataset.severity === severity;
+      var kindMatch = kind === "all" || el.dataset.kind === kind;
+      var show = severityMatch && kindMatch;
+      el.style.display = show ? "" : "none";
+      if (show) visible++;
+    });
+    severityButtons.forEach(function (b) {
+      b.classList.toggle("active", b.dataset.filter === severity);
+    });
+    kindButtons.forEach(function (b) {
+      var active = b.dataset.kindFilter === kind;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-pressed", String(active));
+    });
+    if (emptyMsg) emptyMsg.style.display = visible === 0 ? "" : "none";
+  }
+  severityButtons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      severity = b.dataset.filter;
+      applyFilters();
+    });
+  });
+  kindButtons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      kind = b.dataset.kindFilter;
+      applyFilters();
+    });
+  });
+  applyFilters();
+})();
+</script>
+{% endblock %}
+{% block body %}
+<p class="kicker"><a href="/">Engagements</a> / Engagement {{ e.id }}</p>
+<h1>{{ e.client }}</h1>
+<p class="meta">Opened {{ e.created_at.strftime("%d %b %Y") if e.created_at else "-" }}
+  &middot; {{ e.findings|length }} finding{{ "" if e.findings|length == 1 else "s" }}</p>
+
+<nav class="page-nav">
+  <a href="#imports">Imports</a>
+  <a href="#findings">Findings</a>
+  <a href="#edit-engagement">Edit details</a>
+  <a class="btn page-nav-action" href="/engagements/{{ e.id }}/findings/new">New finding</a>
+</nav>
+
+<div class="brief-wrap">
+  <details class="edit-toggle" id="edit-engagement">
+    <summary title="Edit engagement details">&#9998;</summary>
+    <div class="body">
+      <form method="post" action="/engagements/{{ e.id }}/edit">
+        <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+        <label>Client</label>
+        <input name="client" value="{{ e.client }}" required>
+        <div class="grid2">
+          <div><label>Scope</label><textarea name="scope">{{ e.scope }}</textarea></div>
+          <div><label>Rules of engagement</label><textarea name="rules">{{ e.rules_of_engagement }}</textarea></div>
+        </div>
+        <div class="actions"><button>Save changes</button></div>
+      </form>
+    </div>
+  </details>
+  <div class="brief">
+    <div><span class="kicker">Scope</span><pre>{{ e.scope or "Not set." }}</pre></div>
+    <div><span class="kicker">Rules of engagement</span><pre>{{ e.rules_of_engagement or "Not set." }}</pre></div>
+  </div>
+</div>
+
+<div class="actions">
+  <a class="btn" href="/engagements/{{ e.id }}/report.html" target="_blank">Full report</a>
+  <a class="btn ghost" href="/engagements/{{ e.id }}/report.pdf">Full report (PDF)</a>
+  <a class="btn ghost" href="/engagements/{{ e.id }}/export">Export engagement (.zip)</a>
+</div>
+
+{% if import_result %}<div class="notice">{{ import_result }}</div>{% endif %}
+
+<div class="eng-layout">
+<aside class="eng-sidebar">
+  <p class="kicker">Filter by severity</p>
+  <button type="button" class="sev-filter active" data-filter="all">All <span class="count">{{ severity_total }}</span></button>
+  {% for key, label in severity_buckets %}
+  {% if severity_counts[key] %}
+  <button type="button" class="sev-filter sev-filter-{{ key }}" data-filter="{{ key }}">{{ label }} <span class="count">{{ severity_counts[key] }}</span></button>
+  {% endif %}
+  {% endfor %}
+</aside>
+<div class="eng-main">
+
+<h2 id="imports">Imports</h2>
+<details class="panel">
+  <summary>Import from ZAP</summary>
+  <div class="body">
+    <p class="meta">Two kinds of ZAP export both work here:</p>
+    <p class="meta">&bull; <strong>Alerts XML</strong> (automatic): run an Active Scan, then Alerts tab &rarr; Export Selected Alerts to File, or Report &rarr; Generate Report &rarr; XML. Already classified as vulnerabilities, so this can import several drafts at once.</p>
+    <p class="meta">&bull; <strong>Saved message</strong> (manual): right-click one row in the History tab &rarr; Save XML Message (needs the Import/Export add-on). Not classified, since it is just one captured request; add the response file too if you saved it.</p>
+    <form method="post" action="/engagements/{{ e.id }}/import/zap" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+      <label>Alerts XML, or a saved request message</label>
+      <input type="file" name="file" accept=".xml" required>
+      <label>Saved response message (optional, only for a single saved message)</label>
+      <input type="file" name="response_file" accept=".xml">
+      <div class="actions"><button>Import from ZAP</button></div>
+    </form>
+  </div>
+</details>
+<details class="panel">
+  <summary>Import from Burp (Save items)</summary>
+  <div class="body">
+    <p class="meta">Burp Community has no scanner, so this creates one draft per request for you to classify.
+      In Proxy &gt; HTTP history, select one or more rows, right-click &rarr; Save items.</p>
+    <form method="post" action="/engagements/{{ e.id }}/import/burp" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+      <label>Burp "Save items" XML</label>
+      <input type="file" name="file" accept=".xml" required>
+      <div class="actions"><button>Import from Burp</button></div>
+    </form>
+  </div>
+</details>
+
+<div class="record-type-filters" role="group" aria-label="Filter drafts and findings">
+  <span class="kicker">Show</span>
+  <button type="button" class="record-type-filter active" data-kind-filter="all" aria-pressed="true">All <span class="count">{{ e.drafts|length + e.findings|length }}</span></button>
+  <button type="button" class="record-type-filter" data-kind-filter="draft" aria-pressed="false">Drafts <span class="count">{{ e.drafts|length }}</span></button>
+  <button type="button" class="record-type-filter" data-kind-filter="finding" aria-pressed="false">Findings <span class="count">{{ e.findings|length }}</span></button>
+</div>
+
+{% if e.drafts %}
+<h3>Draft findings ({{ e.drafts|length }})</h3>
+{% for d in e.drafts %}
+<article class="finding draft" data-kind="draft" data-severity="{{ 'info' if d.risk|lower == 'informational' else (d.risk|lower if d.risk else 'none') }}">
+  <div class="head"><h3>{{ d.title }}</h3>
+    <span><span class="state">{{ d.source|upper }}</span>{% if d.risk %} <span class="sev">{{ d.risk }}</span>{% endif %}</span></div>
+  {% if d.url %}<p class="url">{{ d.url }}</p>{% endif %}
+  {% if d.description %}<p class="meta">Description</p><pre>{{ d.description }}</pre>{% endif %}
+  {% if d.evidence %}<p class="meta">Evidence</p><pre>{{ d.evidence }}</pre>{% endif %}
+  {% if d.raw_request %}<details class="panel"><summary>Raw request</summary><div class="body"><pre>{{ d.raw_request }}</pre></div></details>{% endif %}
+  {% if d.raw_response %}<details class="panel"><summary>Raw response</summary><div class="body"><pre>{{ d.raw_response }}</pre></div></details>{% endif %}
+  <div class="actions">
+    <a class="btn" href="/engagements/{{ e.id }}/findings/new?draft={{ d.id }}">Promote to finding</a>
+    <form method="post" action="/drafts/{{ d.id }}/dismiss" style="display:inline">
+      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+      <button class="link">Dismiss</button>
+    </form>
+  </div>
+</article>
+{% endfor %}
+{% endif %}
+
+<h2 id="findings">Findings</h2>
+{% for f in e.findings %}
+<article class="finding sev-{{ f.severity|lower }}" data-kind="finding" data-severity="{{ f.severity|lower }}">
+  <div class="head"><h3>{{ f.title }}</h3>
+    <span><span class="state {{ f.status|lower }}">{{ f.status }}</span> <span class="sev">{{ f.severity }}</span></span></div>
+  <p class="finding-cat">{{ f.owasp_category }}
+    {% if f.cvss_score is not none %}<span class="cvss-chip">CVSS {{ "%.1f"|format(f.cvss_score) }}</span>{% endif %}</p>
+  {% if f.affected_url %}<p class="url">{{ f.affected_url }}</p>{% endif %}
+  {% if f.cvss_vector %}<details class="vector-toggle"><summary>CVSS vector</summary><p class="hash">{{ f.cvss_vector }}</p></details>{% endif %}
+  <div class="links">
+    <a href="/findings/{{ f.id }}/report.html" target="_blank">Finding report</a>
+    <a href="/findings/{{ f.id }}/report.pdf">Finding report (PDF)</a>
+    <a href="/findings/{{ f.id }}/report.docx">Download DOCX</a>
+    <a href="/engagements/{{ e.id }}?edit_finding={{ f.id }}#record-finding">Edit</a>
+    <form method="post" action="/findings/{{ f.id }}/delete" style="display:inline"
+          onsubmit="return confirm('Delete this finding? This also deletes its evidence and retest history. This cannot be undone.');">
+      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+      <button class="link">Delete</button>
+    </form>
+  </div>
+  {% if f.summary %}<span class="kicker">Summary</span><pre>{{ f.summary }}</pre><p></p>{% endif %}
+  {% if f.steps %}<span class="kicker">Steps to reproduce</span><pre>{{ f.steps }}</pre><p></p>{% endif %}
+  {% if f.impact %}<span class="kicker">Impact</span><pre>{{ f.impact }}</pre><p></p>{% endif %}
+  {% if f.remediation %}<span class="kicker">Remediation</span><pre>{{ f.remediation }}</pre>{% endif %}
+
+  {% if f.evidence %}
+  <div class="evidence">
+    {% for ev in f.evidence %}
+    <figure>
+      {% if ev.stored_name.endswith('.txt') %}
+        <a href="/evidence/{{ ev.id }}/file" target="_blank">{{ ev.original_name }}</a>
+      {% else %}
+        <a href="/evidence/{{ ev.id }}/file" target="_blank"><img src="/evidence/{{ ev.id }}/file" alt="{{ ev.caption or ev.original_name }}"></a>
+      {% endif %}
+      <div class="evidence-caption-row">
+      <figcaption>{{ ev.caption or ev.original_name }}</figcaption>
+      <button type="button" class="evidence-caption-edit" title="Edit description" aria-label="Edit evidence description" aria-expanded="false" aria-controls="evidence-caption-form-{{ ev.id }}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.04a1 1 0 0 0 0-1.42l-2.5-2.5a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 2-1.66z"/></svg></button>
+      </div>
+        <form id="evidence-caption-form-{{ ev.id }}" class="evidence-caption-form" method="post" action="/evidence/{{ ev.id }}/caption" hidden>
+          <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+          <label for="evidence-caption-{{ ev.id }}">Description</label>
+          <input id="evidence-caption-{{ ev.id }}" name="caption" value="{{ ev.caption }}" maxlength="300">
+          <div class="actions"><button>Save description</button></div>
+        </form>
+      <div class="hash">SHA-256 {{ ev.sha256[:16] }}&hellip;</div>
+    </figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if f.retests %}
+  <span class="kicker">Retest history</span>
+  <ul class="history">
+    {% for r in f.retests %}
+    <li><span class="when">{{ r.tested_at.strftime("%d %b %Y %H:%M") }} &middot; {{ r.tested_by or "unknown" }}</span><br>
+      <strong>{{ r.result }}</strong>{% if r.notes %} - {{ r.notes }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <details class="panel">
+    <summary>Add evidence</summary>
+    <div class="body">
+      <form method="post" action="/findings/{{ f.id }}/evidence" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+        <label>File (.png, .jpg or .txt, up to 5 MB)</label>
+        <input type="file" name="file" accept=".png,.jpg,.jpeg,.txt" required>
+        <label>Caption</label>
+        <input name="caption" placeholder="What does this show?" maxlength="300">
+        <div class="actions"><button>Upload</button></div>
+      </form>
+    </div>
+  </details>
+
+  <details class="panel">
+    <summary>Record a retest</summary>
+    <div class="body">
+      <form method="post" action="/findings/{{ f.id }}/retests">
+        <input type="hidden" name="csrf" value="{{ request.session.get('csrf') }}">
+        <label>Result</label>
+        <select name="result">{% for r in retest_results %}<option>{{ r }}</option>{% endfor %}</select>
+        <label>Notes</label>
+        <textarea name="notes" placeholder="What did you try and what happened?"></textarea>
+        <div class="actions"><button>Save retest</button></div>
+      </form>
+    </div>
+  </details>
+</article>
+{% else %}
+<div class="empty">No findings recorded yet. <a href="/engagements/{{ e.id }}/findings/new">Add the first finding</a>.</div>
+{% endfor %}
+<p class="empty" data-filter-empty style="display:none">Nothing at this severity. Try a different filter.</p>
+
+</div><!-- /eng-main -->
+</div><!-- /eng-layout -->
+
+{% if edit_finding %}
+<details class="finding-toggle" id="record-finding" open>
+  <summary>Edit finding</summary>
+  <div class="body">{% include "_finding_form.html" %}</div>
+</details>
+{% endif %}
+{% endblock %}
