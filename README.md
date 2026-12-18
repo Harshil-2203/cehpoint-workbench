@@ -34,9 +34,9 @@ The workbench uses port **8000** by default.
 
 ## Install with Docker Compose
 
-1.  Download and extract `pentest-workbench-1.0.1.zip`.
+1.  Download and extract `cehpoint-workbench`.
 
-2.  Open a terminal in the extracted `pentest-workbench-1.0.1` folder.
+2.  Open a terminal in the extracted `cehpoint-workbench` folder.
 
 3.  Start the workbench:
 
